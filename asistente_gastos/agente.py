@@ -18,11 +18,15 @@ from asistente_gastos.ingresos import GestorIngresos
 from asistente_gastos.tarjetas import GestorTarjetas
 #Se importa OjoRecibos
 from asistente_gastos.vision import OjoRecibos
+#Se importa GestorSuscripciones
+from asistente_gastos.suscripciones import GestorSuscripciones
+#Se importa PlanificadorFinanciero
+from asistente_gastos.planificador import PlanificadorFinanciero
 
 #Se crea la clase AgenteGastos
 class AgenteGastos:
     #Se crea el constructor
-    def __init__(self, config: Configuracion, gestor: GestorGastos, ingresos : GestorIngresos, tarjetas: GestorTarjetas, ojo: OjoRecibos)-> None:
+    def __init__(self, config: Configuracion, gestor: GestorGastos, ingresos : GestorIngresos, tarjetas: GestorTarjetas, ojo: OjoRecibos, suscripciones : GestorSuscripciones, planificador : PlanificadorFinanciero)-> None:
         #Se guarda config
         self.config = config
         #Se guarda gestor
@@ -33,6 +37,10 @@ class AgenteGastos:
         self.tarjetas = tarjetas
         #Se guarda ojo
         self.ojo = ojo
+        #Se guarda suscripcion
+        self.suscripciones = suscripciones
+        #Se guarda planificador
+        self.planificador = planificador
         #Se crea el modelo
         modelo = ChatOllama(model = self.config.modelo, reasoning = False, temperature = 0)
         #Se llama a un metodo interno _crear_herramientas()
@@ -156,8 +164,46 @@ class AgenteGastos:
             #Retorno
             return self.ojo.leer_recibo(ruta_imagen)
 
-        # Devolvemos la lista completa con las 10 herramientas disponibles para LangChain.
-        return [registrar_gasto, obtener_total, listar_ultimos, resumen_por_categoria, eliminar_gasto, registrar_ingreso, obtener_balance, registrar_tarjeta, consultar_tarjetas, pagar_tarjeta, leer_recibo]
+        #Decorador '@tool' para la herramienta 12: extraer informacion de recibos o facturas.
+        @tool
+        # Registramos la suscripcion
+        def registrar_suscripcion(nombre : str, monto : float, dia_cobro : int)-> str:
+            """Registra en la base de datos el nombre de la suscripcion como Spotify, Plan de Internet, monto o valor, y el día de cobro.
+            """
+            #Retorno
+            return self.suscripciones.registrar_suscripcion(nombre, monto, dia_cobro)
+
+        #Decorador '@tool' para la herramienta 13: extraer informacion de recibos o facturas.
+        @tool
+        # Listamos las suscripciones
+        def listar_suscripciones()-> str:
+            """Extrae las suscripciones de la base de datos de suscripciones.
+            """   
+            #Retorno 
+            return self.suscripciones.listar_suscripciones()
+
+        #Decorador '@tool' para la herramienta 14: extraer informacion de recibos o facturas.
+        @tool
+        # Evaluar gastos
+        def evaluar_gasto(monto_deseado: float)-> str:
+            """Evaluar si se puede gastar un monto deseado, tomando en consideracion los ingresos totales, gastos de contado y gastos con tarjetas.
+            """       
+            #Retorno
+            return self.planificador.evaluar_gasto(monto_deseado)    
+
+        #Decorador '@tool' para la herramienta 15: extraer informacion de recibos o facturas.
+        @tool
+        #Simulador de tasa de interes
+        def simular_cuotas(monto: float, cuotas: int, tasa_mensual: float = 2.1)-> str:
+            """
+            Simula el valor aproximado de cada cuota mensual y el total a pagar según el monto, número de cuotas y tasa mensual opcional.
+            """
+            #Retorno
+            return self.planificador.simular_cuotas(monto, cuotas, tasa_mensual)
+        
+
+        # Devolvemos la lista completa con las 15 herramientas disponibles para LangChain.
+        return [registrar_gasto, obtener_total, listar_ultimos, resumen_por_categoria, eliminar_gasto, registrar_ingreso, obtener_balance, registrar_tarjeta, consultar_tarjetas, pagar_tarjeta, leer_recibo, registrar_suscripcion, listar_suscripciones, evaluar_gasto, simular_cuotas]
     
         
 

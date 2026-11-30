@@ -19,6 +19,12 @@ from asistente_gastos.audio import OidoWhisper
 # Importamos el lector visual de recibos desde 'vision.py'.
 from asistente_gastos.vision import OjoRecibos
 
+# Importamos el gestor de suscripciones desde 'suscripciones.py'.
+from asistente_gastos.suscripciones import GestorSuscripciones
+
+# Importamos el planificador financiero desde 'planificador.py'.
+from asistente_gastos.planificador import PlanificadorFinanciero
+
 
 # Definimos la función principal que conecta todos los módulos y arranca el chat en consola.
 def main() -> None:
@@ -33,8 +39,12 @@ def main() -> None:
     # Conectamos los 3 gestores dentro del agente LangChain con las 10 herramientas.
     # Creamos el lector de recibos por visión usando el modelo local configurado.
     ojo = OjoRecibos(modelo=config.modelo)
-    # Conectamos los 3 gestores SQLite y el lector visual dentro del agente LangChain (11 herramientas).
-    agente = AgenteGastos(config, gestor, ingresos, tarjetas, ojo)
+    # Instanciamos el gestor de suscripciones sobre el mismo archivo '.db'.
+    suscripciones = GestorSuscripciones(config.ruta_db)
+    # Instanciamos el planificador financiero sobre el mismo archivo '.db'.
+    planificador = PlanificadorFinanciero(config.ruta_db)
+    # Conectamos todos los módulos dentro del agente LangChain (ahora con 15 herramientas).
+    agente = AgenteGastos(config, gestor, ingresos, tarjetas, ojo, suscripciones, planificador)
     # Instanciamos el oido Whisper una sola vez al arrancar para no recargarlo en cada pregunta
     oido = OidoWhisper(tamano_modelo= "medium")
 
