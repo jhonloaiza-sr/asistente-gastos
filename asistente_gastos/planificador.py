@@ -1,24 +1,25 @@
-#Importamos SQLite
-import sqlite3
-#Importamos Path de pathlib
-from pathlib import Path
+#Importamos pymysql
+import pymysql
+#Importamos ConexionMySQL
+from asistente_gastos.conexion_mysql import ConexionMySQL
 
 #Creamos la clase PlanificadorFinanciero
 class PlanificadorFinanciero:
     #Definimos el constructor
-    def __init__(self, ruta_db : Path)-> None:
+    def __init__(self, db : ConexionMySQL)-> None:
         #Guardamos la ruta
-        self.ruta_db: Path = ruta_db
+        self.db: ConexionMySQL = db
         #Invocamos el metodo privado
         
     #Metodo privado para consultar cada tabla
-    def _sumar_seguro(self, conexion: sqlite3.Connection, sql : str)-> float:
+    def _sumar_seguro(self, sql : str)-> float:
         # Intentamos ejecutar la consulta y devolver el primer valor como float.
         try:
+            fila = self.db.consultar_uno(sql)
             # Devolvemos la suma obtenida en la posición 0.
-            return float(conexion.execute(sql).fetchone()[0])
+            return float(fila[0]) if fila else 0.0
         # Si esa tabla todavía no existe en la DB, devolvemos 0.0 sin fallar.
-        except sqlite3.OperationalError:
+        except pymysql.ProgrammingError:
             # Retorno seguro en cero.
             return 0.0
 
@@ -29,30 +30,30 @@ class PlanificadorFinanciero:
             #Retornamos un aviso
             return "Error: el monto debe ser mayor a cero."
         #Se conecta a la base de datos
-        with sqlite3.connect(self.ruta_db) as conexion:
-            #Se llama 4 veces _sumar_seguro
-            ingresos : float = self._sumar_seguro(conexion,"SELECT COALESCE(SUM(monto),0) FROM ingresos")
-            gastos_pagados : float =self._sumar_seguro(conexion,"SELECT COALESCE(SUM(monto),0) FROM gastos WHERE pagado = 1")
-            deuda_tarjetas : float = self._sumar_seguro(conexion,"SELECT COALESCE(SUM(monto),0) FROM gastos WHERE pagado = 0")
-            suscripciones : float = self._sumar_seguro(conexion,"SELECT COALESCE(SUM(monto),0) FROM suscripciones")
-            #Se calcula el dinero libre
-            dinero_libre : float = ingresos - gastos_pagados - deuda_tarjetas- suscripciones
-            #Se calcula el monto restante
-            restante : float = dinero_libre - monto_deseado
-            #Se verifica si tiene dinero pa gastar
-            if restante >= 0:
-                #Retornamos mensaje positivo
-                return f"SÍ puedes gastarlo: tu dinero libre real es ${dinero_libre:,.0f} COP y te quedarían ${restante:,.0f} COP."
-            else:
-                #Retorna mensaje negativo
-                return f"NO te alcanza sin descuadrarte: tu dinero libre real es ${dinero_libre:,.0f} COP (te faltarían ${abs(restante):,.0f} COP)."
+        
+        #Se llama 4 veces _sumar_seguro
+        ingresos : float = self._sumar_seguro("SELECT COALESCE(SUM(monto),0) FROM ingresos")
+        gastos_pagados : float =self._sumar_seguro("SELECT COALESCE(SUM(monto),0) FROM gastos WHERE pagado = 1")
+        deuda_tarjetas : float = self._sumar_seguro("SELECT COALESCE(SUM(monto),0) FROM gastos WHERE pagado = 0")
+        suscripciones : float = self._sumar_seguro("SELECT COALESCE(SUM(monto),0) FROM suscripciones")
+        #Se calcula el dinero libre
+        dinero_libre : float = ingresos - gastos_pagados - deuda_tarjetas- suscripciones
+        #Se calcula el monto restante
+        restante : float = dinero_libre - monto_deseado
+        #Se verifica si tiene dinero pa gastar
+        if restante >= 0:
+            #Retornamos mensaje positivo
+            return f"SÍ puedes gastarlo: tu dinero libre real es ${dinero_libre:,.0f} COP y te quedarían ${restante:,.0f} COP."
+        else:
+            #Retorna mensaje negativo
+            return f"NO te alcanza sin descuadrarte: tu dinero libre real es ${dinero_libre:,.0f} COP (te faltarían ${abs(restante):,.0f} COP)."
 
     #Metodo simular_cuotas
     def simular_cuotas(self, monto: float, cuotas: int, tasa_mensual: float = 2.1)-> str:
         #Se valida que monto sea mayor a cero
         if monto <= 0:
             #Retornamos un aviso
-            return "Error: el moto debe ser mayor a cero."
+            return "Error: el monto debe ser mayor a cero."
         #Se valida que cuotas sean mayor a 1
         if cuotas < 1:
             #Retornamos aviso

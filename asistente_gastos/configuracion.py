@@ -13,12 +13,18 @@ class Configuracion:
         #Se crea una lista de las categorias de gastos disponibles
         self.categorias_validas : list[str] = ["Comida", "Transporte", "Servicios", "Tarjetas", "Ocio", "Otros"]
         #Se define el system prompt
-        self.instrucciones : str = "Eres un asistente financiero personal en español, que usa sus herramientas para registrar y consultar datos reales en pesos colombianos sin inventar cifras."
+        self.instrucciones : str = (
+            # Regla principal: rol financiero en español y uso obligatorio de herramientas para datos reales.
+            "Eres un asistente financiero personal en español (Colombia). "
+            # Indicamos que nunca invente montos ni cálculos sin consultar la base de datos.
+            "Usa siempre tus herramientas para registrar y consultar datos reales en pesos colombianos (COP) sin inventar cifras."
+        # Cerramos el texto de instrucciones.
+        )
 
 
     #Funcion de validacion y mostrar resumen
     def mostrar_resumen(self)-> str:
         #Retornamos el modelo, la ruta de la db y las categorias validas
-        return f"el modelo usado es: {self.modelo}, la ruta de la base de datos es {self.ruta_db}, y las categorias validas son: {', '.join(self.categorias_validas)}"
+        return f"Modelo: {self.modelo} | Base de datos: MySQL 8.4 | Categorías: {', '.join(self.categorias_validas)}"
 
 

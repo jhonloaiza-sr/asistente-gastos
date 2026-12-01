@@ -14,3 +14,5 @@ laboratorio.ipynb
 *.png
 *.jpg
 *.jpeg
+.env
+.pytest_cache/

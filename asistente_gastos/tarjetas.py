@@ -1,27 +1,25 @@
-#Importamos SQL
-import sqlite3
+#Importamos pymysql
+import pymysql
 #Importamos date de datetime
 from datetime import date
-#Importamos Path de pathlib
-from pathlib import Path
+#Importamos ConexionMySQL
+from asistente_gastos.conexion_mysql import ConexionMySQL
 #Importamos calendar
 import calendar
 
 #Creamos la clase GestorTarjetas
 class GestorTarjetas:
     #Definimos el constructor:
-    def __init__(self, ruta_db : Path)-> None:
+    def __init__(self, db : ConexionMySQL)-> None:
         #Se guarda la ruta de la db
-        self.ruta_db : Path = ruta_db
+        self.db : ConexionMySQL = db
         #Se crea la tabla de DB
         self._crear_tabla()
 
     #Metodo de crear tabla
     def _crear_tabla(self)-> None:
         #Realizamos la conexion con la DB
-        with sqlite3.connect(self.ruta_db) as conexion:
-            #Instrucciones de crear tabla
-            conexion.execute("CREATE TABLE IF NOT EXISTS tarjetas (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT, dia_corte INTEGER, dia_pago INTEGER)")
+        self.db.ejecutar("CREATE TABLE IF NOT EXISTS tarjetas (id INT AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(100), dia_corte INT, dia_pago INT)")
 
     #Registrar tarjetas credito o debito
     def registrar_tarjeta(self, nombre : str, dia_corte : int, dia_pago : int)-> str:
@@ -32,9 +30,7 @@ class GestorTarjetas:
         #Se limpia 
         nombre_limpio : str = nombre.strip()
         #abrimos conexio con la DB
-        with sqlite3.connect(self.ruta_db) as conexion:
-            #Insertamos los datos
-            conexion.execute("INSERT INTO tarjetas (nombre, dia_corte, dia_pago) VALUES(?,?,?)", (nombre_limpio, dia_corte, dia_pago))
+        self.db.ejecutar("INSERT INTO tarjetas (nombre, dia_corte, dia_pago) VALUES(%s,%s,%s)", (nombre_limpio, dia_corte, dia_pago))
         #Retornamos la confirmacion
         return f"Los datos registrados son: {nombre_limpio}, {dia_corte}, {dia_pago}"
 
@@ -64,54 +60,53 @@ class GestorTarjetas:
     #Metodo para consultar las tarjetas
     def consultar_tarjetas(self)-> str:
         #Abrimos conexion con DB
-        with sqlite3.connect(self.ruta_db) as conexion:
-            #Se recorre los datos y se almacenan en la lista
-            filas = conexion.execute("SELECT id, nombre, dia_corte, dia_pago FROM tarjetas ORDER BY nombre").fetchall()
-            #Se verifica la existencia de tarjetas
-            if not filas:
-                #Mensaje de que no hay tarjetas registradas
-                return "No hay tarjetas registradas"
-
-            #Lista para construir las lineas de texto formateadas
-            lineas : list[str] = []
-            #Extraemos los datos de cada columna
-            for id_t, nombre, corte, pago in filas:
-                try:
-                    deuda: float = conexion.execute("SELECT COALESCE(SUM(monto),0) FROM gastos WHERE tarjeta_id = ? AND pagado = 0", (id_t,)).fetchone()[0]
-                except sqlite3.OperationalError:
-                    deuda = 0.0
-                dias : int = self._dias_hasta_pago(pago)
-                if dias == 0:
-                    aviso :str = "PAGO HOY"
-                elif dias <= 5:
-                    aviso = f"URGENTE. fatan {dias} días"
-                else:
-                    aviso = f"faltan {dias} días"
-                lineas.append(f"#{id_t} | {nombre} | Corte dia {corte} | Pago dia {pago} -> {aviso} | Saldo a pagar: ${deuda:,.0f} COP")
-            return "\n".join(lineas)
+        
+        filas = self.db.consultar_todos("SELECT id, nombre, dia_corte, dia_pago FROM tarjetas ORDER BY nombre")
+        #Se verifica la existencia de tarjetas
+        if not filas:
+            #Mensaje de que no hay tarjetas registradas
+            return "No hay tarjetas registradas"
+        #Lista para construir las lineas de texto formateadas
+        lineas : list[str] = []
+        #Extraemos los datos de cada columna
+        for id_t, nombre, corte, pago in filas:
+            try:
+                fila_deuda = self.db.consultar_uno("SELECT COALESCE(SUM(monto),0) FROM gastos WHERE tarjeta_id = %s AND pagado = 0", (id_t,))
+                deuda : float = float(fila_deuda[0]) if fila_deuda else 0.0
+            except pymysql.ProgrammingError:
+                deuda = 0.0
+            dias : int = self._dias_hasta_pago(pago)
+            if dias == 0:
+                aviso :str = "PAGO HOY"
+            elif dias <= 5:
+                aviso = f"URGENTE. fatan {dias} días"
+            else:
+                aviso = f"faltan {dias} días"
+            lineas.append(f"#{id_t} | {nombre} | Corte dia {corte} | Pago dia {pago} -> {aviso} | Saldo a pagar: ${deuda:,.0f} COP")
+        return "\n".join(lineas)
 
     #Metodo de pagar tarjeta
     def pagar_tarjeta(self, nombre_tarjeta: str)-> str:
         #Abrimos la conexion con la DB
-        with sqlite3.connect(self.ruta_db) as conexion:
-            fila = conexion.execute("SELECT id, nombre FROM tarjetas WHERE LOWER(nombre) LIKE LOWER(?) LIMIT 1", (f"%{nombre_tarjeta.strip()}%",)).fetchone()
-            if not fila:
-                return f"No encotre ninguna tarjeta llamada {nombre_tarjeta}"
-            
-            id_t, nombre_real = fila
-            try:
-                # Ejecutamos UPDATE y guardamos el cursor para saber cuántas filas cambió.
-                cursor = conexion.execute("UPDATE gastos SET pagado = 1 WHERE tarjeta_id = ? AND pagado = 0", (id_t,))
-            # Si aún no existe la tabla 'gastos', avisamos sin que el programa explote.
-            except sqlite3.OperationalError:
-                # Retornamos aviso cuando no hay gastos creados todavía.
-                return "No hay gastos registrados todavía."
+        
+        fila = self.db.ejecutar("SELECT id, nombre FROM tarjetas WHERE LOWER(nombre) LIKE LOWER(%s) LIMIT 1", (f"%{nombre_tarjeta.strip()}%",))
+        if not fila:
+            return f"No encotre ninguna tarjeta llamada {nombre_tarjeta}"
+        
+        id_t, nombre_real = fila
+        try:
+            # Ejecutamos UPDATE y guardamos el cursor para saber cuántas filas cambió.
+            afectadas : int = self.db.ejecutar("UPDATE gastos SET pagado = 1 WHERE tarjeta_id = %s AND pagado = 0", (id_t,))
+        # Si aún no existe la tabla 'gastos', avisamos sin que el programa explote.
+        except pymysql.ProgrammingError:
+            # Retornamos aviso cuando no hay gastos creados todavía.
+            return "No hay gastos registrados todavía."
         # Si 'rowcount' fue 0, la tarjeta no tenía compras pendientes por pagar.
-        if cursor.rowcount == 0:
+        if afectadas == 0:
             # Confirmamos que la tarjeta ya estaba al día.
             return f"La tarjeta '{nombre_real}' ya estaba al día ($0 COP pendiente)."
         # Confirmamos cuántos gastos pendientes quedaron saldados.
-        return f"Pago aplicado a '{nombre_real}': se saldaron {cursor.rowcount} gasto(s) pendiente(s)."
+        return f"Pago aplicado a '{nombre_real}': se saldaron {afectadas} gasto(s) pendiente(s)."
 
             
                 

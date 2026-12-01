@@ -1,6 +1,9 @@
 # Importamos la clase 'Configuracion' desde 'configuracion.py'.
 from asistente_gastos.configuracion import Configuracion
 
+# Importamos nuestra conexión central a MySQL 8.4.
+from asistente_gastos.conexion_mysql import ConexionMySQL
+
 # Importamos 'GestorGastos' desde 'base_datos.py'.
 from asistente_gastos.base_datos import GestorGastos
 
@@ -30,23 +33,26 @@ from asistente_gastos.planificador import PlanificadorFinanciero
 def main() -> None:
     # Creamos la configuración y los 3 gestores apuntando al mismo archivo 'gastos.db'.
     config = Configuracion()
+    # Creamos la instancia de conexión a MySQL 8.4.
+    db = ConexionMySQL()
     # Creamos el gestor de gastos (ejecuta ALTER TABLE automático si tu DB ya existía).
-    gestor = GestorGastos(config.ruta_db)
+    gestor = GestorGastos(db)
     # Creamos el gestor de ingresos y balance.
-    ingresos = GestorIngresos(config.ruta_db)
+    ingresos = GestorIngresos(db)
     # Creamos el gestor de tarjetas de crédito.
-    tarjetas = GestorTarjetas(config.ruta_db)
+    tarjetas = GestorTarjetas(db)
     # Conectamos los 3 gestores dentro del agente LangChain con las 10 herramientas.
     # Creamos el lector de recibos por visión usando el modelo local configurado.
     ojo = OjoRecibos(modelo=config.modelo)
     # Instanciamos el gestor de suscripciones sobre el mismo archivo '.db'.
-    suscripciones = GestorSuscripciones(config.ruta_db)
+    suscripciones = GestorSuscripciones(db)
     # Instanciamos el planificador financiero sobre el mismo archivo '.db'.
-    planificador = PlanificadorFinanciero(config.ruta_db)
+    planificador = PlanificadorFinanciero(db)
+     # Instanciamos el oido Whisper una sola vez al arrancar para no recargarlo en cada pregunta
+    oido = OidoWhisper(tamano_modelo= "medium")
     # Conectamos todos los módulos dentro del agente LangChain (ahora con 15 herramientas).
     agente = AgenteGastos(config, gestor, ingresos, tarjetas, ojo, suscripciones, planificador)
-    # Instanciamos el oido Whisper una sola vez al arrancar para no recargarlo en cada pregunta
-    oido = OidoWhisper(tamano_modelo= "medium")
+   
 
     # Mostramos bienvenida, configuración y el estado actual de tarjetas apenas inicia la app.
     print("ASISTENTE FINANCIERO LOCAL (Escribe 'v' para hablar o 'salir' para terminar)")
