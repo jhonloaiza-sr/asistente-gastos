@@ -6,6 +6,8 @@ from faster_whisper import WhisperModel
 from typing import Any
 # Importamos 'numpy' (ya instalado en tu entorno) para unir los trocitos de audio grabados.
 import numpy as np
+#Importamos Path de pathlib para manejar rutas de archivos
+from pathlib import Path
 
 #Creamos la clase OidoWhisper
 class OidoWhisper:
@@ -57,4 +59,15 @@ class OidoWhisper:
         # Transcribimos el audio completo con Whisper en español.
         segmentos, _ = self.modelo.transcribe(audio_completo, language="es")
         # Unimos los textos de todos los segmentos y limpiamos espacios sobrantes.
+        return " ".join(seg.text.strip() for seg in segmentos).strip()
+
+    #Definimos el metodo transcribir_archivo que recibe la ruta del archivo de audio y devuelve el texto transcrito
+    def transcribir_archivo(self, ruta_archivo: Path) -> str:
+        #Validamos que el archivo exista
+        if not ruta_archivo.exists():
+            #Si el archivo no existe, lanzamos una excepcion"
+            return ""
+        #Transcribimos el archivo de audio con Whisper en español
+        segmentos, _ = self.modelo.transcribe(str(ruta_archivo), language="es")
+        #Unimos los textos de todos los segmentos y limpiamos espacios sobrantes
         return " ".join(seg.text.strip() for seg in segmentos).strip()
