@@ -42,7 +42,7 @@ class AgenteGastos:
         #Se guarda planificador
         self.planificador = planificador
         #Se crea el modelo
-        modelo = ChatOllama(model = self.config.modelo, reasoning = False, temperature = 0)
+        modelo = ChatOllama(model = self.config.modelo, reasoning = False, temperature = 0, num_ctx = 16384)
         #Se llama a un metodo interno _crear_herramientas()
         herramientas = self._crear_herramientas()
         #Se crea el agente
@@ -200,10 +200,77 @@ class AgenteGastos:
             """
             #Retorno
             return self.planificador.simular_cuotas(monto, cuotas, tasa_mensual)
-        
 
-        # Devolvemos la lista completa con las 15 herramientas disponibles para LangChain.
-        return [registrar_gasto, obtener_total, listar_ultimos, resumen_por_categoria, eliminar_gasto, registrar_ingreso, obtener_balance, registrar_tarjeta, consultar_tarjetas, pagar_tarjeta, leer_recibo, registrar_suscripcion, listar_suscripciones, evaluar_gasto, simular_cuotas]
+        # Decorador '@tool' para la herramienta 16: eliminar suscripción por ID.
+        @tool
+        # Recibimos el ID entero de la suscripción a borrar.
+        def eliminar_suscripcion(id_suscripcion: int) -> str:
+            """Elimina una suscripción fija usando su número de ID exacto (consulta listar_suscripciones primero si no sabes el ID)."""
+            # Delegamos la eliminación en MySQL a 'self.suscripciones'.
+            return self.suscripciones.eliminar_suscripcion(id_suscripcion)
+
+        # Decorador '@tool' para la herramienta 17: modificar suscripción existente.
+        @tool
+        # Recibimos ID y los nuevos valores de nombre, monto y día de cobro.
+        def modificar_suscripcion(id_suscripcion: int, nombre: str, monto: float, dia_cobro: int) -> str:
+            """Modifica el nombre, monto y día de cobro (1-31) de una suscripción existente usando su ID."""
+            # Delegamos el UPDATE en MySQL a 'self.suscripciones'.
+            return self.suscripciones.modificar_suscripcion(id_suscripcion, nombre, monto, dia_cobro)
+
+        # Decorador '@tool' para la herramienta 18: listar los ingresos registrados con su ID.
+        @tool
+        # Recibimos opcionalmente cuántos últimos ingresos mostrar.
+        def listar_ingresos(limite: int = 10) -> str:
+            """Lista los últimos ingresos registrados con su ID, fecha, fuente y monto en pesos."""
+            # Delegamos la consulta SELECT a 'self.ingresos'.
+            return self.ingresos.listar_ingresos(limite)
+
+        # Decorador '@tool' para la herramienta 19: eliminar un ingreso por ID.
+        @tool
+        # Recibimos el ID del ingreso a borrar.
+        def eliminar_ingreso(id_ingreso: int) -> str:
+            """Elimina un ingreso registrado usando su número de ID exacto (usa listar_ingresos primero si no sabes el ID)."""
+            # Delegamos el DELETE a 'self.ingresos'.
+            return self.ingresos.eliminar_ingreso(id_ingreso)
+
+        # Decorador '@tool' para la herramienta 20: modificar fuente y monto de un ingreso.
+        @tool
+        # Recibimos ID, nueva fuente y nuevo monto.
+        def modificar_ingreso(id_ingreso: int, fuente: str, monto: float) -> str:
+            """Modifica la fuente y el monto en pesos de un ingreso existente usando su ID."""
+            # Delegamos el UPDATE a 'self.ingresos'.
+            return self.ingresos.modificar_ingreso(id_ingreso, fuente, monto)
+
+        # Decorador '@tool' para la herramienta 21: eliminar tarjeta de crédito por ID.
+        @tool
+        # Recibimos el ID de la tarjeta a eliminar (sus gastos previos se desvincularán automáticamente).
+        def eliminar_tarjeta(id_tarjeta: int) -> str:
+            """Elimina una tarjeta de crédito usando su ID (usa consultar_tarjetas primero si no sabes el ID)."""
+            # Delegamos el borrado seguro a 'self.tarjetas'.
+            return self.tarjetas.eliminar_tarjeta(id_tarjeta)
+
+        # Decorador '@tool' para la herramienta 22: modificar tarjeta de crédito existente.
+        @tool
+        # Recibimos ID, nuevo nombre, nuevo día de corte y nuevo día de pago.
+        def modificar_tarjeta(id_tarjeta: int, nombre: str, dia_corte: int, dia_pago: int) -> str:
+            """Modifica el nombre, día de corte (1-31) y día de pago (1-31) de una tarjeta existente usando su ID."""
+            # Delegamos el UPDATE a 'self.tarjetas'.
+            return self.tarjetas.modificar_tarjeta(id_tarjeta, nombre, dia_corte, dia_pago)
+
+        # Devolvemos la lista completa con todas las 22 herramientas disponibles para LangChain.
+        return [
+            # Herramientas de gastos (1 a 5).
+            registrar_gasto, obtener_total, listar_ultimos, resumen_por_categoria, eliminar_gasto,
+            # Herramientas de ingresos (6 a 9).
+            registrar_ingreso, obtener_balance, listar_ingresos, eliminar_ingreso,
+            # Herramienta 10: editar ingreso.
+            modificar_ingreso,
+            # Herramientas de tarjetas (11 a 15).
+            registrar_tarjeta, consultar_tarjetas, pagar_tarjeta, eliminar_tarjeta, modificar_tarjeta,
+            # Herramientas de visión, suscripciones y planificación (16 a 22).
+            leer_recibo, registrar_suscripcion, listar_suscripciones, eliminar_suscripcion, modificar_suscripcion, evaluar_gasto, simular_cuotas,
+        # Cerramos la lista de herramientas.
+        ]
     
         
 

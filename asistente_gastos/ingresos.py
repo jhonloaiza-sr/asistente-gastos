@@ -52,4 +52,45 @@ class GestorIngresos:
         #Retorna Ingresos, Gastos y Saldo
         return f"Los ingresos totales son ${total_ingresos:,.0f} COP, los gastos totales son ${total_gastos:,.0f} COP, quedando de esta forma un saldo a favor de ${saldo:,.0f} COP"
 
+    #Metodo para listas los ingresos registrados
+    def listar_ingresos(self, limite: int = 10)-> str:
+        #Se abre la conexion con la DB
+        filas = self.db.consultar_todos("SELECT id, fecha, fuente, monto FROM ingresos ORDER BY id DESC LIMIT %s", (max(1,limite),))
+        #Se verifica si hay filas
+        if not filas:
+            return "No hay ingresos registrados."
+        #Se crea una lista para almacenar los datos
+        lineas : list[str] = []
+        #Se recorre las filas
+        for id_i, fecha, fuente, monto in filas:
+            #Se agrega a la lista
+            lineas.append(f"#: {id_i} | {fecha} | {fuente} | ${monto:,.0f} COP")
+        #Se retorna la lista de ingresos
+        return "\n".join(lineas)
+
+    #Metodo para eliminar un ingreso por su ID
+    def eliminar_ingreso(self, id_ingreso: int)-> str:
+        #Se abre la conexion con la DB
+        afectadas = self.db.ejecutar("DELETE FROM ingresos WHERE id = %s", (id_ingreso,))
+        #Se verifica si se elimino algun registro
+        if afectadas == 0:
+            return f"No se encontró ningún ingreso con ID {id_ingreso}."
+        #Retorna mensaje de exito
+        return f"Se elimino el ingreso con ID {id_ingreso}."
+
+    #Metodo para modificar un ingreso por su ID
+    def modificar_ingreso(self, id_ingreso: int, fuente: str, monto: float)-> str:
+        #Validación de monto
+        if monto <= 0 :
+            return "El monto ingresado debe ser mayor a 0."
+        #Se limpia los datos de fuente
+        fuente_limpia : str = fuente.strip()
+        #Se abre la conexion con la DB
+        afectadas = self.db.ejecutar("UPDATE ingresos SET fuente = %s, monto = %s WHERE id = %s", (fuente_limpia, monto, id_ingreso))
+        #Se verifica si se modifico algun registro
+        if afectadas == 0:
+            return f"No se encontró ningún ingreso con ID {id_ingreso}."
+        #Retorna mensaje de exito
+        return f"Se modifico el ingreso con ID {id_ingreso} a fuente: {fuente_limpia} y monto: ${monto:,.0f} COP."
+
         

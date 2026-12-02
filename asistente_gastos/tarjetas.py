@@ -108,5 +108,42 @@ class GestorTarjetas:
         # Confirmamos cuántos gastos pendientes quedaron saldados.
         return f"Pago aplicado a '{nombre_real}': se saldaron {afectadas} gasto(s) pendiente(s)."
 
+    #Metodo para eliminar tarjeta
+    def eliminar_tarjeta(self, id_tarjeta: int)-> str:
+        #Desvinvulamos los gastos asociados a la tarjeta antes de eliminarla
+        try:
+            self.db.ejecutar("UPDATE gastos SET tarjeta_id = NULL, pagado = 1 WHERE tarjeta_id = %s", (id_tarjeta,))
+        #Si no hay gastos asociados, simplemente continuamos
+        except pymysql.ProgrammingError:
+            #Retornamos aviso cuando no hay gastos creados todavía.
+            pass
+
+        #Abrimos la conexion con la DB
+        afectadas : int = self.db.ejecutar("DELETE FROM tarjetas WHERE id = %s", (id_tarjeta,))
+        #Verificamos si se elimino alguna tarjeta
+        if afectadas == 0:
+            #Retornamos mensaje de que no se encontro la tarjeta
+            return f"No se encontró ninguna tarjeta con ID {id_tarjeta}."
+        #Retornamos mensaje de exito
+        return f"Se eliminó la tarjeta con ID {id_tarjeta} y se desvincularon sus gastos asociados."
+
+    #Metodo para modificar tarjeta
+    def modificar_tarjeta(self, id_tarjeta: int, nombre: str, dia_corte: int, dia_pago: int)-> str:
+        #Se valida que dia corte y dia pago sea mayor 1 y menor a 31
+        if not (1 <= dia_corte <= 31 and 1 <= dia_pago <= 31):
+            #Error si no cumple
+            return "Error. los días no cuadran con el calendario."
+        #Se limpia 
+        nombre_limpio : str = nombre.strip()
+        #Abrimos la conexion con la DB
+        afectadas : int = self.db.ejecutar("UPDATE tarjetas SET nombre = %s, dia_corte = %s, dia_pago = %s WHERE id = %s", (nombre_limpio, dia_corte, dia_pago, id_tarjeta))
+        #Verificamos si se modifico alguna tarjeta
+        if afectadas == 0:
+            #Retornamos mensaje de que no se encontro la tarjeta
+            return f"No se encontró ninguna tarjeta con ID {id_tarjeta}."
+        #Retornamos mensaje de exito
+        return f"Se modificó la tarjeta con ID {id_tarjeta} a nombre: {nombre_limpio}, corte: {dia_corte}, pago: {dia_pago}."
+        
+
             
                 

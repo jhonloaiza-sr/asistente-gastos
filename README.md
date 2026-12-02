@@ -21,7 +21,7 @@ asistente-gastos/
     ├── planificador.py          # Clase PlanificadorFinanciero (evaluador de liquidez real y simulador de cuotas)
     ├── audio.py                 # Clase OidoWhisper (faster-whisper en CPU: micrófono libre y archivos)
     ├── vision.py                # Clase OjoRecibos (lectura multimodal de recibos con qwen3.5:9b)
-    └── agente.py                # Clase AgenteGastos (LangChain: ChatOllama, 15 @tool, create_agent e InMemorySaver)
+    └── agente.py                # Clase AgenteGastos (LangChain: ChatOllama, 22 @tool, create_agent e InMemorySaver)
 ```
 
 ## Endpoints de la API (`FastAPI`)

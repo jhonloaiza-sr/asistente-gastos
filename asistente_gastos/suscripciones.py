@@ -59,5 +59,33 @@ class GestorSuscripciones:
         #Retornamos el número
         return float(fila[0]) if fila else 0.0
 
+    #Metodo eliminar_suscripcion
+    def eliminar_suscripcion(self, id_suscripcion: int)-> str:
+        #Se conecta a la base de datos
+        afectadas : int = self.db.ejecutar("DELETE FROM suscripciones WHERE id = %s", (id_suscripcion,))
+        #Se verifica que el id exista
+        if afectadas == 0:
+            return f"No se encontró ninguna suscripción con ID {id_suscripcion}."
+        #Retornamos mensaje de confirmacion
+        return f"Suscripción con ID {id_suscripcion} eliminada correctamente."
+
+    #Metodo actualizar_suscripcion
+    def modificar_suscripcion(self, id_suscripcion: int, nombre: str, monto: float, dia_cobro: int)-> str:
+        #Validamos que el monto sea superior a 0
+        if monto <= 0:
+            return "Error: el monto debe ser mayor a 0."
+        #Validamos que el día de cobro este entre 1 y 31
+        if not (1 <= dia_cobro <= 31):
+            return "Error: el día de cobro debe estar entre 1 y 31."
+        #Se limpia nombre
+        nombre_limpio : str = nombre.strip()
+        #Se conecta a la base de datos
+        afectadas : int = self.db.ejecutar("UPDATE suscripciones SET nombre = %s, monto =%s, dia_cobro =%s WHERE id = %s", (nombre_limpio, monto, dia_cobro, id_suscripcion))
+        #Se verifica que el id exista
+        if afectadas == 0:
+            return f"No se encontró ninguna suscripción con ID {id_suscripcion}."
+        #Retornamos mensaje de confirmacion
+        return f"Suscripción con ID {id_suscripcion} modificada correctamente: {nombre_limpio}, ${monto:,.0f} COP, Día {dia_cobro}."
+
 
 

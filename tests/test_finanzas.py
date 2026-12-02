@@ -13,6 +13,9 @@ from asistente_gastos.suscripciones import GestorSuscripciones
 # Importamos el planificador financiero.
 from asistente_gastos.planificador import PlanificadorFinanciero
 
+# Importamos el gestor de tarjetas para probar también edición y borrado seguro.
+from asistente_gastos.tarjetas import GestorTarjetas
+
 
 # Prueba 1: Verifica que ingresos menos gastos calcule el balance exacto en MySQL.
 def test_balance_ingresos_y_gastos() -> None:
@@ -64,3 +67,34 @@ def test_evaluar_liquidez() -> None:
     finally:
         # Eliminamos la segunda base temporal de MySQL.
         db.ejecutar("DROP DATABASE IF EXISTS test_pytest_2_db")
+
+
+# Prueba 3: Verifica modificar y eliminar suscripciones, ingresos y tarjetas en MySQL.
+def test_crud_modificar_y_eliminar() -> None:
+    # Creamos una tercera base temporal aislada en MySQL.
+    db = ConexionMySQL(nombre_db="test_pytest_3_db")
+    # Protegemos la limpieza con try / finally.
+    try:
+        # Instanciamos suscripciones, ingresos y tarjetas sobre la misma base temporal.
+        gs = GestorSuscripciones(db)
+        # Instanciamos ingresos.
+        gi = GestorIngresos(db)
+        # Instanciamos tarjetas.
+        gt = GestorTarjetas(db)
+        # Registramos 1 suscripción, 1 ingreso y 1 tarjeta (todos quedan con ID = 1).
+        gs.registrar_suscripcion("Netflix", 35000, 10)
+        # Registramos ingreso.
+        gi.registrar_ingreso("Salario", 2000000)
+        # Registramos tarjeta.
+        gt.registrar_tarjeta("Visa Banco", 5, 20)
+
+        # Probamos modificar la suscripción #1 y verificar el nuevo valor.
+        assert "42,000 COP" in gs.modificar_suscripcion(1, "Netflix Premium", 42000, 12)
+        # Probamos modificar el ingreso #1 y verificar que 'listar_ingresos' muestra la nueva fuente.
+        assert "Nómina" in gi.modificar_ingreso(1, "Nómina", 2200000)
+        # Probamos eliminar la tarjeta #1 incluso antes de crear la tabla 'gastos' (el 'pass' en except).
+        assert "eliminó la tarjeta" in gt.eliminar_tarjeta(1)
+    # Limpiamos siempre la base temporal al terminar.
+    finally:
+        # Eliminamos la tercera base temporal de MySQL.
+        db.ejecutar("DROP DATABASE IF EXISTS test_pytest_3_db")

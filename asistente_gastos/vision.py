@@ -23,6 +23,8 @@ class OjoRecibos:
             respuesta = ollama.chat(
                 model = self.modelo, 
                 think = False,
+                # Ampliamos la ventana de contexto a 16K para que quepan fotos grandes sin error de tokens.
+                options={"num_ctx": 16384},
                 messages = [{
                     # Rol de usuario que envía la consulta.
                     "role": "user",
